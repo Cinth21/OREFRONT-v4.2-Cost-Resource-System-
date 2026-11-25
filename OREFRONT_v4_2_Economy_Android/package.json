@@ -1,0 +1,15 @@
+{
+  "name": "orefront-v42-economy-and-renderer",
+  "private": true,
+  "version": "4.2.0",
+  "description": "Offline Three.js map plus authoritative economy HUD for OREFRONT v4.2",
+  "scripts": {
+    "build:web": "mkdir -p app/src/main/assets/www && esbuild web/ui.js --bundle --format=iife --target=es2020 --minify --outfile=app/src/main/assets/www/app3d.bundle.js && cp web/index.html web/style.css app/src/main/assets/www/"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="color-scheme" content="dark"><title>OREFRONT – AI Command Wars 3D</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="ic-crystal" viewBox="0 0 32 32"><path d="m16 2 12 14-12 14L4 16Z" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M16 2v28M4 16h24M16 2 9 16l7 14 7-14Z" stroke="currentColor" stroke-width="1" opacity=".6" fill="none"/></symbol>
+ <symbol id="ic-gold" viewBox="0 0 32 32"><path d="M4 18h11l3 9H1Zm14 0h11l3 9H16ZM11 7h11l3 9H8Z" fill="currentColor" stroke="#b48218" stroke-width="1.4"/><path d="m11 7 3 9m8-9-3 9m-15 2 3 9m11-9 3 9" stroke="#fff9cf" stroke-width="1.2" opacity=".7"/></symbol>
+ <symbol id="ic-coin" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="16" r="8.5" fill="currentColor" fill-opacity=".17" stroke="currentColor" stroke-width=".8"/><path d="M16 8v16m5-12c-2-3-10-3-10 0 0 4 10 2 10 7 0 4-9 4-11 0" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+ <symbol id="ic-oil" viewBox="0 0 32 32"><rect x="6" y="4" width="20" height="24" rx="4" stroke="currentColor" stroke-width="2.3" fill="none"/><path d="M6 9h20M6 23h20M16 11c-3 5-4 7-4 9a4 4 0 0 0 8 0c0-2-1-4-4-9Z" fill="currentColor"/></symbol>
+ <symbol id="ic-iron" viewBox="0 0 32 32"><path d="M4 19 11 8h12l6 11-5 8H8Z" fill="currentColor"/><path d="M11 8 8 27m15-19 1 19M4 19h25" fill="none" stroke="#fff" stroke-opacity=".52" stroke-width="1.5"/></symbol>
+ <symbol id="ic-energy" viewBox="0 0 32 32"><rect x="7" y="3" width="18" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="m18 6-8 12h6l-2 9 9-14h-7Z" fill="currentColor"/></symbol>
+ <symbol id="ic-shield" viewBox="0 0 32 32"><path d="M16 2 29 7v11c0 6-7 10-13 12C10 28 3 24 3 18V7Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="m9 15 5 5 9-10" stroke="currentColor" stroke-width="2.5" fill="none"/></symbol>
+ <symbol id="ic-hammer" viewBox="0 0 32 32"><path d="m6 27 16-17m-8-4 12 12m-9-15 12 12M4 24l4 4" stroke="currentColor" stroke-width="4" stroke-linecap="round" fill="none"/></symbol>
+ <symbol id="ic-helmet" viewBox="0 0 32 32"><path d="M5 20V16A11 11 0 0 1 27 16v4h-4l-2 8H11l-2-8Z" stroke="currentColor" stroke-width="2" fill="none"/><path d="M5 20h22M16 6v6" stroke="currentColor" stroke-width="2"/></symbol>
+ <symbol id="ic-up" viewBox="0 0 32 32"><path d="m4 21 12-12 12 12M4 29l12-12 12 12" stroke="currentColor" stroke-width="3" fill="none"/></symbol>
+ <symbol id="ic-factory" viewBox="0 0 32 32"><path d="M3 28V14l10 6v-7l9 5V5h6v23Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 23h3m5 0h3m5 0h3" stroke="currentColor" stroke-width="2"/></symbol>
+ <symbol id="ic-radar" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 10-7M16 4v12H4" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+ <symbol id="ic-plane" viewBox="0 0 32 32"><path d="m16 2 4 12 10 6-1 4-11-3-2 9-2-9-11 3-1-4 10-6Z" fill="currentColor"/></symbol>
+ <symbol id="ic-turret" viewBox="0 0 32 32"><path d="M5 27h23M9 24V15l7-5 7 5v9ZM16 12V3h12v4H16" stroke="currentColor" stroke-width="2.5" fill="none"/></symbol>
+ <symbol id="ic-mountain" viewBox="0 0 32 32"><path d="m1 29 11-22 7 12 4-7 8 17Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="m8 15 4 4 3-5" stroke="currentColor" fill="none" stroke-width="2"/></symbol>
+ <symbol id="ic-plus" viewBox="0 0 32 32"><path d="M16 4v24M4 16h24" fill="none" stroke="currentColor" stroke-width="3"/></symbol>
+ <symbol id="ic-chevron" viewBox="0 0 32 32"><path d="m8 8 8 8-8 8m9-16 8 8-8 8" fill="none" stroke="currentColor" stroke-width="4"/></symbol>
+</svg>
+<div id="root">
+ <section id="home" class="screen">
+  <header class="brand"><span class="emblem"><svg><use href="#ic-crystal"/></svg></span><div class="logoCopy"><h1>OREFRONT</h1><small>AI COMMAND WARS <span class="goldmark">///</span></small></div><span class="status">ANDROID RTS • OFFLINE</span></header>
+  <div class="homeHero"><div class="worldgrid"></div><div class="hqArt"><svg><use href="#ic-radar"/></svg></div><h2>COMMAND THE FRONTIER</h2><p>Build • Defend • Conquer</p></div>
+  <div class="menuGroup"><button class="primary big" data-action="AI">◈ &nbsp; PLAY AGAINST AI</button><button class="gold big" data-action="HOST">▦ &nbsp; CREATE LAN ROOM (HOST)</button><div class="two"><button data-action="SEARCH">SEARCH LAN ROOMS</button><button data-action="JOIN">JOIN CODE + IP</button></div></div>
+  <div class="panel"><h3>TACTICAL OPERATIONS</h3><p>Six factions · 2–6 player hotspot LAN · four strategic resources · Java AI and host-authoritative multiplayer.</p><p>Everything runs offline once installed.</p></div>
+  <button class="plain" data-action="LEGACY">OPEN CLASSIC 2.5D FALLBACK</button>
+ </section>
+ <section id="lobby" class="screen hidden">
+  <header class="brand compact"><span class="emblem"><svg><use href="#ic-crystal"/></svg></span><div><h1>LOCAL LAN ROOM</h1><small id="lobbyStatus">LOCAL HOST</small></div><button data-action="LEAVE">LEAVE</button></header>
+  <div class="panel roomPanel"><span class="kicker">PRIVATE ROOM CODE</span><div id="roomCode" class="roomCode">------</div><div id="hostIP" class="subtle">Host IP</div></div>
+  <div class="panel"><h3 id="lobbyCount">COMMANDERS 0 / 6</h3><p class="subtle">Select a player to adjust their team and faction as host.</p><div id="playerList"></div></div>
+  <div class="panel"><h3>HOST MATCH SETTINGS</h3><div id="settingsRows"></div><div class="two" id="hostOptions"><button data-action="TEAM">TEAM +</button><button data-action="FACTION">FACTION +</button></div></div>
+  <div class="two stickyActions"><button class="primary" data-action="READY" id="readyButton">I'M READY</button><button class="gold" data-action="START" id="startButton">START MATCH</button></div>
+  <div id="lobbyInfo" class="hint">Same Wi-Fi / mobile hotspot required</div>
+ </section>
+ <section id="battle" class="screen hidden">
+  <header class="brand compact battleBrand"><span class="emblem"><svg><use href="#ic-crystal"/></svg></span><div class="logoCopy"><h1>OREFRONT</h1><small>AI COMMAND WARS <span class="goldmark">///</span></small></div><span class="status" id="gameMode">AI OFFLINE</span><button class="exit" data-action="LEAVE">EXIT</button></header>
+  <div class="resources" id="resources">
+   <div class="resource"><svg class="resourceIcon goldIcon"><use href="#ic-gold"/></svg><section><span>GOLD</span><b id="gold">0</b></section></div>
+   <div class="resource"><svg class="resourceIcon oilIcon"><use href="#ic-oil"/></svg><section><span>OIL</span><b id="oil">0</b></section></div>
+   <div class="resource"><svg class="resourceIcon ironIcon"><use href="#ic-iron"/></svg><section><span>IRON</span><b id="iron">0</b></section></div>
+   <div class="resource"><svg class="resourceIcon energyIcon"><use href="#ic-energy"/></svg><section><span>ENERGY</span><b id="energy">0</b></section></div>
+   <small class="baseLine"><svg><use href="#ic-shield"/></svg><span id="baseStatus">P1 • VANGUARD | BASE 260 HP</span><i class="healthBars" aria-hidden="true"></i></small>
+  </div>
+  <div class="battlefield" id="battlefield">
+   <div id="world3d"></div>
+   <div class="mapTop"><span class="mapBadge timer" id="timer">◷ 10:00</span><span class="mapBadge mapName"><svg><use href="#ic-mountain"/></svg><span id="mapLabel">MAP: Highlands</span></span><span class="mapBadge zoomText" id="zoomLabel">ZOOM 100%</span></div>
+   <div class="cameraButtons"><button id="zoomPlus" aria-label="Zoom in">+</button><button id="zoomMinus" aria-label="Zoom out">−</button><button id="fitCamera">FIT</button><button id="rotateCamera">↻</button></div>
+   <canvas id="minimap" width="160" height="125" aria-label="Minimap"></canvas>
+   <div class="mapHelp"><span>✋ DRAG TO PAN</span><span>⤢ PINCH TO ZOOM</span><span>✥ TAP TO COMMAND</span></div>
+   <div id="renderError" class="renderError hidden">WebGL failed. Choose Graphics: Low or open the classic 2.5D interface from the main menu.</div>
+  </div>
+  <div class="commands panel">
+   <div class="selected"><div><span class="kicker">SELECTED UNIT / STRUCTURE</span><h2 id="selectionTitle">COMMAND CENTER</h2><p id="selectionDetail">Select one of your units or buildings on the map.</p><div class="statBars"><span></span><span></span><span></span><span></span><span></span></div></div><div class="hologram" aria-hidden="true"><svg viewBox="0 0 120 78"><path d="M7 56 61 30 112 54 59 76Z M23 51 23 27 64 8 94 25 94 49 M23 27 59 45 94 25 M59 45v29 M34 51v-13m44 10V29M64 8v37" fill="none" stroke="#55dfff" stroke-width="1.8"/><path d="m45 31 17-9 19 9-18 11Z" fill="#28d8ff" fill-opacity=".13" stroke="#30d2ff"/></svg></div></div>
+   <div class="tabs"><button data-tab="0" class="active"><svg><use href="#ic-hammer"/></svg> BUILD</button><button data-tab="1"><svg><use href="#ic-helmet"/></svg> UNITS</button><button data-tab="2"><svg><use href="#ic-up"/></svg> UPGRADE</button></div>
+   <div class="economyCaption"><span>LIVE MARKET • COSTS IN GOLD / IRON / OIL / POWER</span><span id="walletCaption">Current balance shown beside cost</span></div>
+   <div class="buildGrid" id="actionGrid"></div>
+   <div id="productionQueue" class="productionQueue hidden" aria-live="polite"></div>
+  </div>
+  <div id="intelHint" class="hint"><svg><use href="#ic-chevron"/></svg><span>AI INTEL • Awaiting orders</span></div>
+  <div class="settingsPanel"><label for="graphics">GRAPHICS</label><select id="graphics"><option value="low">Low (performance)</option><option value="medium" selected>Medium (balanced)</option><option value="high">High (effects)</option></select><span class="subtle">WEBGL 3D • OFFLINE</span></div>
+  <div class="matchResult hidden" id="matchResult"><h2>MATCH FINISHED</h2><p id="resultText"></p><button class="primary" data-action="LEAVE">RETURN TO MENU</button></div>
+ </section>
+</div>
+<div id="purchaseOverlay" class="purchaseOverlay hidden" role="dialog" aria-modal="true" aria-labelledby="purchaseTitle">
+ <div class="purchaseWindow">
+  <header class="purchaseHeader"><span class="kicker">OREMARKET // COMMAND AUTHORIZATION</span><button type="button" id="closePurchase" aria-label="Cancel purchase">✕</button></header>
+  <h2 id="purchaseTitle">CONFIRM CONSTRUCTION?</h2>
+  <p id="purchaseDescription"></p>
+  <div id="purchaseCosts" class="purchaseCosts"></div>
+  <p id="purchaseExtra" class="purchaseExtra"></p>
+  <div id="purchaseProblem" class="purchaseProblem hidden"></div>
+  <div class="purchaseButtons"><button id="cancelPurchase" type="button">CANCEL</button><button id="confirmPurchase" type="button" class="primary">CONFIRM</button></div>
+ </div>
+</div>
+<script src="app3d.bundle.js" defer></script></body></html>
