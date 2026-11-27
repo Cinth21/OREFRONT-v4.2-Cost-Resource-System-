@@ -11,12 +11,15 @@ public final class EnhancedFeatureTest {
         check(w.start(),"start");
         check(w.build(0,"TURRET",3,2),"defense tower built near HQ");
         check(!w.build(1,"TURRET",3,3),"no enemy build close to another HQ");
-        check(w.recruit(1,"HERO"),"enemy hero available");
+        check(!w.recruit(1,"HERO"),"hero locked before Barracks is built");
+        check(w.build(1,"BARRACKS",43,26),"enemy barracks ordered");
+        for(int t=0;t<30;t++)w.tick();
+        check(w.recruit(1,"HERO"),"enemy hero unlocked by completed barracks");
         check(w.trainings.size()==1,"hero enters a real training queue");
         for(int t=0;t<40;t++)w.tick();
         check(w.buildings.get(0).remainingTicks==0,"turret construction completes");
         GameCore.Unit enemy=w.units.get(0);
-        enemy.x=3; enemy.y=3;enemy.tx=3;enemy.ty=3;
+        enemy.x=3; enemy.y=3;enemy.tx=3;enemy.ty=3;enemy.order="HOLD";
         int hp=enemy.hp;
         w.tick();w.tick();
         check(enemy.hp<hp,"defensive turret dealt host-authoritative combat damage");

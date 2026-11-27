@@ -48,7 +48,7 @@ public final class GameCosts {
         u("SOLDIER","Infantry for early capture and defense.","Captures sectors • Range 1","BARRACKS",52,10,65,10,35,10,6);
         u("TANK","Armored frontline assault vehicle.","Heavy armor • Range 2","FACTORY",100,16,120,80,120,20,12);
         u("AIRCRAFT","Fast aerial support and ranged attacks.","Flying unit • Range 3","AIRFIELD",65,13,135,105,70,90,15);
-        u("HERO","Elite commander with strong attacks.","Unique per player • 20 base damage","",135,20,180,50,90,100,20);
+        u("HERO","Elite commander with strong attacks.","Unique per player • 20 base damage","BARRACKS",135,20,180,50,90,100,20);
     }
     public static Map<String,Item> buildings(){return Collections.unmodifiableMap(BUILD);}
     public static Map<String,Item> units(){return Collections.unmodifiableMap(UNIT);}

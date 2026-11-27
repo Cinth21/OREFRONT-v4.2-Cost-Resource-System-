@@ -4,7 +4,9 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {COLORS,createBuilding,createUnit,createHQ,createSelectionRing,createFlag,createCrate,createDamageFX} from './models3d.js';
 
-const W=18,H=12, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+// The Java authority provides W/H in every snapshot. Defaults only bootstrap WebGL.
+let W=48,H=32;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function hash(x,y,k=0){let v=Math.sin(x*147.1+y*311.7+k*71.9)*43758.5453;return v-Math.floor(v);}
 function color(c){return new THREE.Color(c);}
 /** The 3D module never sends gameplay state. It only reports clicked grid coordinates. */
@@ -14,15 +16,15 @@ export class BattleRenderer {
   this.renderer.setClearColor(0x07121f,1);this.renderer.outputColorSpace=THREE.SRGBColorSpace;
   element.appendChild(this.renderer.domElement);this.canvas=this.renderer.domElement;
   this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0x071522);
-  this.scene.fog=new THREE.FogExp2(0x071522,.015);
+  this.scene.fog=new THREE.FogExp2(0x071522,.008);
   this.camera=new THREE.PerspectiveCamera(33,1,.1,230);
   this.yaw=Math.PI/4;this.elev=THREE.MathUtils.degToRad(48);this.target=new THREE.Vector3((W-1)/2,0,(H-1)/2);
   this.targetEnd=this.target.clone();this.zoom=1;this.goalZoom=1;
   this.sun=new THREE.DirectionalLight(0xb3d9ff,2.15);this.sun.position.set(16,24,-8);this.sun.castShadow=true;
   const rim=new THREE.DirectionalLight(0xffc58e,.84);rim.position.set(-17,9,14);
   this.scene.add(rim);
-  this.sun.shadow.mapSize.set(1024,1024);this.sun.shadow.camera.left=-13;this.sun.shadow.camera.right=13;
-  this.sun.shadow.camera.top=13;this.sun.shadow.camera.bottom=-13;this.sun.shadow.camera.near=.5;this.sun.shadow.camera.far=60;
+  this.sun.shadow.mapSize.set(1024,1024);this.sun.shadow.camera.left=-25;this.sun.shadow.camera.right=25;
+  this.sun.shadow.camera.top=25;this.sun.shadow.camera.bottom=-25;this.sun.shadow.camera.near=.5;this.sun.shadow.camera.far=95;
   this.sun.target.position.set((W-1)/2,0,(H-1)/2);this.scene.add(this.sun.target);
   this.scene.add(this.sun,new THREE.HemisphereLight(0xc0dcff,0x182c26,1.65));
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshStandardMaterial({color:0x0d2837,roughness:1}));
@@ -59,7 +61,7 @@ export class BattleRenderer {
  _resize(){const w=Math.max(1,this.width),h=Math.max(1,this.height);this.renderer.setSize(w,h,false);
   this.camera.aspect=w/h;this.camera.updateProjectionMatrix();
   // Perspective fit distance accounts for narrow phone viewports, preserving full board.
-  this.fitDistance=Math.max(39,30/Math.max(.49,w/h));
+  this.fitDistance=Math.max(39,Math.max(W,H)*1.72/Math.max(.53,w/h));
   if(this.composer)this.composer.setSize(w,h);
  }
  setQuality(q){if(!['low','medium','high'].includes(q))q='medium';this.quality=q;
@@ -115,7 +117,7 @@ export class BattleRenderer {
     new THREE.MeshBasicMaterial({color:0x3d8cc2,transparent:true,opacity:.055,depthWrite:false,side:THREE.BackSide}));
   outer.position.copy(planet.position);g.add(outer);
  }
- /** Floating plateau: gameplay still uses the same 18x12 grid and existing grid collision rules. */
+ /** The floating plateau spans the complete authority-provided battlefield dimensions. */
  _buildPlateau(){
   const rock=new THREE.MeshStandardMaterial({color:0x334554,roughness:.94,flatShading:true});
   const stratum=new THREE.MeshStandardMaterial({color:0x455566,roughness:1});
@@ -139,7 +141,7 @@ export class BattleRenderer {
   const grassColors=[0x63965c,0x57955f,0x85a463];let ix=0;
   this.tileIndex=[];
   for(let x=0;x<W;x++)for(let y=0;y<H;y++){
-   let r=hash(x,y,map),r2=hash(x,y,2),isRock=rocks.has(x+W*y),road=!isRock&&(x===8||x===9||y===5||((x+y)%13===0));
+   let r=hash(x,y,map),r2=hash(x,y,2),isRock=rocks.has(x+W*y),road=!isRock&&(x===Math.floor(W/2)||x===Math.floor(W/4)||x===Math.floor(3*W/4)||y===Math.floor(H/2));
    let height=isRock?.25:.07+(r-.5)*.08;
    dummy.position.set(x,height-.1,y);dummy.scale.set(1,1,1);dummy.rotation.set(0,0,0);dummy.updateMatrix();
    tiles.setMatrixAt(ix,dummy.matrix);tiles.setColorAt(ix,new THREE.Color(isRock?0x77868c:road?0x78887c:
@@ -151,9 +153,9 @@ export class BattleRenderer {
   this._buildPlateau();
   // Concrete road markings, batched in a single instanced draw call.
   const markings=[];for(let x=1;x<W-1;x++)for(let y=1;y<H-1;y++)
-    if(!rocks.has(x+W*y)&&(x===8||x===9||y===5||((x+y)%13===0))&&((x+y)%3===0))markings.push([x,y]);
+    if(!rocks.has(x+W*y)&&(x===Math.floor(W/2)||x===Math.floor(W/4)||x===Math.floor(3*W/4)||y===Math.floor(H/2))&&((x+y)%3===0))markings.push([x,y]);
   const roadDash=new THREE.InstancedMesh(new THREE.BoxGeometry(.15,.012,.028),new THREE.MeshBasicMaterial({color:0xd7dec7}),markings.length);
-  markings.forEach(([x,z],i)=>{dummy.position.set(x,.091,z);dummy.rotation.set(0,z===5?Math.PI/2:0,0);
+  markings.forEach(([x,z],i)=>{dummy.position.set(x,.091,z);dummy.rotation.set(0,z===Math.floor(H/2)?Math.PI/2:0,0);
     dummy.scale.set(1,1,1);dummy.updateMatrix();roadDash.setMatrixAt(i,dummy.matrix);});
   roadDash.instanceMatrix.needsUpdate=true;this.staticGroup.add(roadDash);
   // Border: same geom + material, instanced = one draw call, no copied game assets.
@@ -169,7 +171,7 @@ export class BattleRenderer {
   lamps.forEach(([x,z],i)=>{dummy.position.set(x,.89,z);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);
     dummy.updateMatrix();lamp.setMatrixAt(i,dummy.matrix);});lamp.instanceMatrix.needsUpdate=true;
   this.staticGroup.add(lamp);this.wallLamps=lamp;
-  let props=[];for(let x=1;x<W-1;x++)for(let y=1;y<H-1;y++)if(!rocks.has(x+W*y)&&hash(x,y,4)>.83&&![5,8].includes(y)&&![8,9].includes(x))props.push([x,y]);
+  let props=[];for(let x=1;x<W-1;x++)for(let y=1;y<H-1;y++)if(!rocks.has(x+W*y)&&hash(x,y,4)>.91&&Math.abs(y-H/2)>1&&Math.abs(x-W/2)>1)props.push([x,y]);
   const treeMat=new THREE.MeshStandardMaterial({color:0x315e43,roughness:1});
   const needles=new THREE.InstancedMesh(new THREE.ConeGeometry(.21,.71,5),treeMat,props.length);
   const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.055,.075,.36,5),new THREE.MeshStandardMaterial({color:0x65513d}),props.length);
@@ -206,6 +208,19 @@ export class BattleRenderer {
   this._setGhostType(s.placement,s.myId);if(!s.placement)this.hover=null;
   this.state=s;
   if(!w)return;
+  if(w.W&&w.H&&(w.W!==W||w.H!==H)){
+   W=w.W;H=w.H;
+   const old=this.placeGuide;
+   this.scene.remove(old);old.geometry.dispose();old.material.dispose();
+   this.placeGuide=new THREE.InstancedMesh(new THREE.BoxGeometry(.84,.025,.84),
+     new THREE.MeshBasicMaterial({color:0x3df5b1,transparent:true,opacity:.31,depthWrite:false}),W*H);
+   this.scene.add(this.placeGuide);this.rocks=null;this._resize();
+  }
+  if(!this.initialFocus){
+   const mine=w.players.find(p=>p.id===s.myId);
+   if(mine){this.target.set(mine.baseX,0,mine.baseY);this.targetEnd.copy(this.target);
+     this.goalZoom=2.25;this.zoom=2.25;this.initialFocus=true;}
+  }
   let rock=w.rock||[];
   if(this.mapId!==w.map||!this.rocks||rock.length!==this.rocks.size||rock.some(id=>!this.rocks.has(id)))this._rebuildStatic(w.map,rock);
   if(this.state?.world && this.previousWorld){
@@ -226,7 +241,9 @@ export class BattleRenderer {
  }
  _updateCameraReadout(){document.querySelector('#zoomLabel').textContent=`ZOOM ${Math.round(this.goalZoom*100)}%`;
   if(typeof this.onCamera==='function')this.onCamera(this.viewport);}
- zoomBy(m){this.goalZoom=clamp(this.goalZoom*m,.55,2.6);this._updateCameraReadout();}
+ zoomBy(m){this.goalZoom=clamp(this.goalZoom*m,.55,5);this._updateCameraReadout();}
+ focus(x,y){this.targetEnd.set(clamp(x,0,W-1),0,clamp(y,0,H-1));}
+
  fit(){this.targetEnd.set((W-1)/2,0,(H-1)/2);this.goalZoom=1;this._updateCameraReadout();}
  rotate45(dir){this.yaw=Math.round(this.yaw/(Math.PI/4)+dir)*Math.PI/4;}
  _setGhostType(type,owner){if(type===this.ghostKind)return;this.ghostKind=type;
@@ -272,9 +289,13 @@ export class BattleRenderer {
     this.lastAngle=angle;return;
    }
    const dx=e.clientX-prev[0],dy=e.clientY-prev[1];if(Math.hypot(e.clientX-this.pointerStart[0],e.clientY-this.pointerStart[1])>7){this.interactionMoved=true;
-    const span=(this.fitDistance||44)*Math.tan(THREE.MathUtils.degToRad(16.5))*2/(this.goalZoom*Math.max(1,this.height)),right=new THREE.Vector3(Math.cos(this.yaw+Math.PI/2),0,Math.sin(this.yaw+Math.PI/2)),
-      forward=new THREE.Vector3(Math.cos(this.yaw),0,Math.sin(this.yaw));
-    this.targetEnd.addScaledVector(right,-dx*span).addScaledVector(forward,-dy*span*1.55);
+    // Drag surface follows the finger. Project actual screen-space camera axes
+    // onto the map plane, so rotation never reverses horizontal/vertical panning.
+    const span=(this.fitDistance||44)*Math.tan(THREE.MathUtils.degToRad(16.5))*2/(this.goalZoom*Math.max(1,this.height));
+    const right=new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld,0);
+    const up=new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld,1);
+    right.y=0;up.y=0;right.normalize();up.normalize();
+    this.targetEnd.addScaledVector(right,-dx*span).addScaledVector(up,dy*span);
     this.targetEnd.x=clamp(this.targetEnd.x,-2,W+1);this.targetEnd.z=clamp(this.targetEnd.z,-2,H+1);
    }
   });
@@ -433,7 +454,7 @@ export class BattleRenderer {
   this._burst(source[0],source[1],0xffd36c,3);
  }
  _validGhost(x,z){const w=this.state?.world,me=w?.players.find(p=>p.id===this.selection.myId);
-  if(!w||!me||x<1||z<1||x>=W-1||z>=H-1)return false;
+  if(!w||!me||x<1||z<1||x>=w.W-1||z>=w.H-1)return false;
   if(w.rock.includes(x+W*z)||w.buildings.some(b=>b.x===x&&b.y===z)||w.players.some(p=>p.baseHP>0&&p.baseX===x&&p.baseY===z))return false;
   return Math.abs(me.baseX-x)+Math.abs(me.baseY-z)<=4||w.buildings.some(b=>b.owner===me.id&&Math.abs(b.x-x)+Math.abs(b.y-z)<=2);
  }

@@ -24,7 +24,7 @@ public final class StrategySmokeTest {
         for(int i=0;i<50;i++)w.tick();
         GameCore copy=GameCore.decode(w.encode());
         check(copy.players.size()==6,"snapshot contains 6 players");
-        check(copy.sectors.size()==5,"state doesn't double-count sectors");
+        check(copy.sectors.size()==9,"expanded map sectors do not double-count");
         check(copy.buildings.size()==2&&copy.units.size()==1,"state contains structures and units");
         check(copy.player(0).gold==w.player(0).gold,"resources synchronized");
         check(copy.rock[0][0],"terrain restored");

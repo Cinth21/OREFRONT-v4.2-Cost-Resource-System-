@@ -34,10 +34,10 @@ public final class SixPlayerLanTest {
             waitFor(()->{GameCore w=s.snapshot();for(GameCore.Player p:w.players.values())if(!p.ready)return false;return true;},"all six ready");
             check(s.command("START"),"start match with six separate identities");
             waitFor(()->probes.stream().allMatch(p->p.world!=null&&p.world.phase.equals("PLAY")),"all clients playing");
-            check(s.command("BUILD|BARRACKS|2|3"),"host builds barracks");
-            check(clients.get(0).command("BUILD|MINE|14|9"),"client submits build command");
+            check(s.command("BUILD|BARRACKS|4|5"),"host builds barracks");
+            check(clients.get(0).command("BUILD|MINE|43|26"),"client submits build command");
             waitFor(()->s.snapshot().buildings.size()==2,"two players built structures");
-            check(clients.get(1).command("BUILD|BARRACKS|3|9"),"another client builds barracks");
+            check(clients.get(1).command("BUILD|BARRACKS|5|27"),"another client builds barracks");
             waitFor(()->s.snapshot().buildings.size()==3,"third build");
             waitFor(()->s.snapshot().buildings.stream().anyMatch(b->b.owner==2&&b.type.equals("BARRACKS")&&b.remainingTicks==0),"third barracks construction timer completes");
             check(clients.get(1).command("TRAIN|SOLDIER"),"third player requests soldier");
