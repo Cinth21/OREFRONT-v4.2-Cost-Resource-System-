@@ -105,12 +105,13 @@ function shopCard(spec,active=false){const b=node('button','shopItem'+(active?' 
  b.appendChild(foot);
  if(spec.affordable){b.addEventListener('click',()=>{
   if(spec.kind==='BUILD')act('BUILD',spec.key);
+  else if(spec.kind==='TRAIN')act('DEPLOY_TYPE',spec.key);
   else showPurchase(spec.kind,String(spec.key),-1,-1);
  });}
  return b;
 }
 function fillActions(s){const w=s.world,me=playerByID(w,s.myId);
- const sig=JSON.stringify([s.tab,s.placement,s.host,s.selectedBuilding,s.selectedUnit,
+ const sig=JSON.stringify([s.tab,s.placement,s.deployment,s.host,s.selectedBuilding,s.selectedUnit,
   me?.gold,me?.oil,me?.iron,me?.energy,
   (w?.buildings||[]).map(b=>[b.id,b.level,b.remainingTicks>0,b.upgradeTicks>0]).join(','),
   (w?.units||[]).map(u=>[u.id,u.level,u.upgradeTicks>0]).join(','),(w?.trainings||[]).length]);
@@ -118,7 +119,7 @@ function fillActions(s){const w=s.world,me=playerByID(w,s.myId);
  if(s.tab===0){for(const name of ['MINE','REFINERY','GENERATOR','BARRACKS','FACTORY','AIRFIELD','TURRET']){
   const spec=getCostSpec('BUILD',name,s);if(spec)g.appendChild(shopCard(spec,s.placement===name));
  }}else if(s.tab===1){for(const name of ['SOLDIER','TANK','AIRCRAFT','HERO']){
-  const spec=getCostSpec('TRAIN',name,s);if(spec)g.appendChild(shopCard(spec));
+  const spec=getCostSpec('TRAIN',name,s);if(spec)g.appendChild(shopCard(spec,s.deployment===name));
  }}else{
   let spec=s.selectedBuilding>=0?getCostSpec('UPGRADE_BUILD',String(s.selectedBuilding),s):
     s.selectedUnit>=0?getCostSpec('UPGRADE_UNIT',String(s.selectedUnit),s):null;
@@ -145,22 +146,23 @@ function renderQueue(s){const w=s.world,queue=$('productionQueue');const rows=[]
 }
 let pendingPurchase=null;
 function hidePurchase(){pendingPurchase=null;$('purchaseOverlay').classList.add('hidden');}
-function showPurchase(kind,key,x=-1,y=-1){const spec=getCostSpec(kind,String(key));if(!spec)return;
+function showPurchase(kind,key,x=-1,y=-1){const spec=getCostSpec(kind==='TRAIN_AT'?'TRAIN':kind,String(key));if(!spec)return;
  pendingPurchase={kind,key:String(key),x,y};
- const title=kind==='BUILD'?'CONFIRM CONSTRUCTION?':kind==='TRAIN'?'CONFIRM RECRUITMENT?':'CONFIRM UPGRADE?';
+ const title=kind==='BUILD'?'CONFIRM CONSTRUCTION?':kind==='TRAIN_AT'?'CONFIRM DEPLOYMENT?':kind==='TRAIN'?'CONFIRM RECRUITMENT?':'CONFIRM UPGRADE?';
  $('purchaseTitle').textContent=title;
  $('purchaseDescription').textContent=`${spec.title} • ${spec.description} ${spec.benefit}`;
- $('purchaseExtra').textContent=`◷ ${spec.cost?.seconds??0} SECONDS • ${spec.stats}`+(kind==='BUILD'?` • TILE ${x}, ${y}`:'');
+ $('purchaseExtra').textContent=`◷ ${spec.cost?.seconds??0} SECONDS • ${spec.stats}`+(['BUILD','TRAIN_AT'].includes(kind)?` • TILE ${x}, ${y}`:'');
  const costs=$('purchaseCosts');costs.replaceChildren();if(spec.cost)resourceCostNodes(spec.cost,spec.me,costs,true);
  const err=$('purchaseProblem');err.classList.toggle('hidden',!spec.issue);err.textContent=spec.issue;
  $('confirmPurchase').disabled=!spec.affordable;
  $('purchaseOverlay').classList.remove('hidden');
 }
 function confirmPurchase(){if(!pendingPurchase||!state)return;
- const {kind,key,x,y}=pendingPurchase;const spec=getCostSpec(kind,key);
+ const {kind,key,x,y}=pendingPurchase;const spec=getCostSpec(kind==='TRAIN_AT'?'TRAIN':kind,key);
  if(!spec?.affordable){showPurchase(kind,key,x,y);return;}
  hidePurchase();
  if(kind==='BUILD')act('CONFIRM_BUILD',`${key}|${x}|${y}`);
+ if(kind==='TRAIN_AT')act('CONFIRM_TRAIN_AT',`${key}|${x}|${y}`);
  if(kind==='TRAIN')act('CONFIRM_TRAIN',key);
  if(kind==='UPGRADE_BUILD')act('CONFIRM_UPGRADE_BUILD',key);
  if(kind==='UPGRADE_UNIT')act('CONFIRM_UPGRADE_UNIT',key);
@@ -169,6 +171,17 @@ $('cancelPurchase').addEventListener('click',hidePurchase);
 $('closePurchase').addEventListener('click',hidePurchase);
 $('purchaseOverlay').addEventListener('click',e=>{if(e.target===$('purchaseOverlay'))hidePurchase();});
 $('confirmPurchase').addEventListener('click',confirmPurchase);
+function renderRoster(s){const root=$('unitRoster'),owned=(s.world?.units||[]).filter(u=>u.owner===s.myId);
+ root.classList.toggle('hidden',!owned.length);
+ root.replaceChildren();if(!owned.length)return;
+ root.appendChild(node('strong','','YOUR DEPLOYED UNITS • TAP ONE TO COMMAND'));
+ const list=node('div','unitRosterList');root.appendChild(list);
+ for(const u of owned){const b=node('button','rosterUnit'+(u.id===s.selectedUnit?' chosen':''),
+   `${u.type} #${u.id} • ${u.hp} HP`);
+  b.addEventListener('click',()=>act('SELECT_UNIT',String(u.id)));
+  list.appendChild(b);
+ }
+}
 function renderBattle(s){const w=s.world;if(!w)return;const me=playerByID(w,s.myId);
  $('gameMode').textContent=s.offline?'AI OFFLINE':`LAN ${w.roomCode}`;
  for(const k of ['gold','oil','iron','energy']){
@@ -177,7 +190,12 @@ function renderBattle(s){const w=s.world;if(!w)return;const me=playerByID(w,s.my
     lastResourceNumbers[k]=value;
   }
  }
- $('baseStatus').textContent=`P${s.myId+1} • ${factions[me?.faction||0]} | BASE ${me?.baseHP??0} HP`;
+ $('baseStatus').textContent=`P${s.myId+1} • ${me?.name||'COMMANDER'} • ${factions[me?.faction||0]} | BASE ${me?.baseHP??0} HP`;
+ for(const el of document.querySelectorAll('.soloControl'))el.classList.toggle('hidden',!s.offline);
+ $('pauseGame').textContent=s.paused?'RESUME':'PAUSE';
+ $('pauseCurtain').classList.toggle('hidden',!s.offline||!s.paused);
+ $('deploymentGuide').classList.toggle('hidden',!s.placement&&!s.deployment);
+ $('deploymentGuide').firstChild.textContent=s.deployment?`DEPLOY ${s.deployment}: TAP RALLY TILE `:'GREEN = AVAILABLE BUILD SLOT • TAP TO PLACE '; 
  $('mapLabel').textContent=`MAP: ${maps[w.map]||'Unknown'}`;
  $('timer').textContent=`◷ ${formatTime(Math.max(0,w.matchMinutes*60-Math.floor(w.elapsedTicks/2)))}`;
  let title='COMMAND CENTER',detail='Select one of your units or buildings on the map.';
@@ -190,10 +208,10 @@ function renderBattle(s){const w=s.world;if(!w)return;const me=playerByID(w,s.my
  const maxhp=u?(({SOLDIER:52,TANK:100,AIRCRAFT:65,HERO:135}[u.type]||52)+25*((u.level||1)-1)):(b?110+70*(level-1):260);
  const fraction=Math.max(0,Math.min(1,hp/maxhp));
  for(const [i,bar] of [...document.querySelectorAll('.statBars span')].entries())bar.style.opacity=(i/5)<fraction?'1':'.20';
- const hint=s.placement?`PLACE ${s.placement} • TAP A FREE TILE BY YOUR BASE`:`AI INTEL • ${s.offline||s.host?(w.lastEvent||'Awaiting orders'):s.intel||w.lastEvent}`;
+ const hint=s.deployment?`DEPLOY ${s.deployment} • TAP DESIRED RALLY TILE`:s.placement?`PLACE ${s.placement} • TAP A GREEN TILE`:`AI INTEL • ${s.offline||s.host?(w.lastEvent||'Awaiting orders'):s.intel||w.lastEvent}`;
  $('intelHint').querySelector('span').textContent=hint;
  $('matchResult').classList.toggle('hidden',w.phase==='PLAY');$('resultText').textContent=w.result||'Match ended';
- fillActions(s);renderQueue(s);if(render3d)render3d.update(s);
+ fillActions(s);renderQueue(s);renderRoster(s);if(render3d)render3d.update(s);
  drawMinimap(s);
 }
 function drawMinimap(s){const c=$('minimap'),ctx=c.getContext('2d'),w=s.world;if(!w)return;

@@ -26,9 +26,9 @@ public final class GameCore {
     }
     /** A training order reserves resources immediately; the unit spawns when the timer ends. */
     public static final class Training {
-        public int id,owner,x,y,remainingTicks;public String type;
+        public int id,owner,x,y,tx,ty,remainingTicks;public String type;
         public Training(int id,int owner,String type,int x,int y,int ticks){
-            this.id=id;this.owner=owner;this.type=type;this.x=x;this.y=y;this.remainingTicks=ticks;
+            this.id=id;this.owner=owner;this.type=type;this.x=x;this.y=y;this.tx=x;this.ty=y;this.remainingTicks=ticks;
         }
     }
     public static final class Sector {public int x,y,owner=-1;Sector(int x,int y){this.x=x;this.y=y;}}
@@ -150,10 +150,17 @@ public final class GameCore {
     private boolean ownTile(Player p,int x,int y){if(Math.abs(x-p.baseX)+Math.abs(y-p.baseY)<=4)return true;for(Building b:buildings)if(b.owner==p.id&&Math.abs(x-b.x)+Math.abs(y-b.y)<=2)return true;return false;}
     private boolean taken(int x,int y){for(Player p:players.values())if(p.baseHP>0&&p.baseX==x&&p.baseY==y)return true;for(Building b:buildings)if(b.x==x&&b.y==y)return true;return false;}
     private boolean spend(Player p,int g,int o,int i,int e){if(p.gold<g||p.oil<o||p.iron<i||p.energy<e)return false;p.gold-=g;p.oil-=o;p.iron-=i;p.energy-=e;return true;}
+    /** v4.3 rally placement: shared authoritative validation for UI and BUILD. */
+    public boolean canBuildAt(int owner,String type,int x,int y){
+        Player p=players.get(owner);
+        return phase.equals("PLAY") && p!=null && p.baseHP>0
+            && GameCosts.building(type)!=null && in(x,y) && !rock[x][y]
+            && !taken(x,y) && ownTile(p,x,y)
+            && buildings.stream().filter(b->b.owner==owner).count()<14;
+    }
     public boolean build(int owner,String type,int x,int y){Player p=players.get(owner);
         GameCosts.Item item=GameCosts.building(type);
-        if(!phase.equals("PLAY")||p==null||p.baseHP<=0||item==null||!in(x,y)||rock[x][y]||taken(x,y)||!ownTile(p,x,y))return false;
-        if(buildings.stream().filter(b->b.owner==owner).count()>=14)return false;
+        if(!canBuildAt(owner,type,x,y))return false;
         GameCosts.Cost cost=item.cost;
         if(!spend(p,cost.gold,cost.oil,cost.iron,cost.energy))return false;
         Building b=new Building(nextId++,owner,type,x,y);b.remainingTicks=cost.seconds*2;
@@ -198,6 +205,14 @@ public final class GameCore {
         trainings.add(new Training(nextId++,owner,type,x,y,cost.seconds*2));
         lastEvent=p.name+" training "+type;revision++;return true;
     }
+    /** Spawn at the facility, then follow the requested deployment/rally tile. */
+    public boolean recruitAt(int owner,String type,int tx,int ty){
+        if(!in(tx,ty)||rock[tx][ty])return false;
+        if(!recruit(owner,type))return false;
+        Training t=trainings.get(trainings.size()-1);
+        t.tx=tx;t.ty=ty;revision++;
+        return true;
+    }
     public boolean move(int owner,int unitId,int x,int y){if(!phase.equals("PLAY")||!in(x,y)||rock[x][y])return false;
         for(Unit u:units)if(u.owner==owner&&u.id==unitId){u.tx=x;u.ty=y;revision++;return true;}return false;
     }
@@ -233,7 +248,7 @@ public final class GameCore {
         for(Iterator<Training> iter=trainings.iterator();iter.hasNext();){Training t=iter.next();
             t.remainingTicks--;revision++;
             if(t.remainingTicks<=0){Player p=players.get(t.owner);
-                if(p!=null&&p.baseHP>0){units.add(new Unit(t.id,t.owner,t.type,t.x,t.y));p.score+=15;
+                if(p!=null&&p.baseHP>0){Unit deployed=new Unit(t.id,t.owner,t.type,t.x,t.y);deployed.tx=t.tx;deployed.ty=t.ty;units.add(deployed);p.score+=15;
                     lastEvent=p.name+" deployed "+t.type;}
                 iter.remove();}
         }
@@ -262,12 +277,20 @@ public final class GameCore {
             Unit closest=null;int nearest=99;
             for(Unit e:units)if(e.hp>0&&hostile(u.owner,e.owner)){
                 int d=dist(u.x,u.y,e.x,e.y);if(d<nearest){nearest=d;closest=e;}}
+            Building enemyBuilding=null;int buildingDist=99;
+            for(Building e:buildings)if(e.hp>0&&e.remainingTicks==0&&hostile(u.owner,e.owner)){
+                int d=dist(u.x,u.y,e.x,e.y);
+                if(d<buildingDist){buildingDist=d;enemyBuilding=e;}}
             Player base=null;int baseDist=99;
             for(Player e:players.values())if(e.baseHP>0&&hostile(u.owner,e.id)){
                 int d=dist(u.x,u.y,e.baseX,e.baseY);if(d<baseDist){baseDist=d;base=e;}}
             int range=u.type.equals("AIRCRAFT")?3: u.type.equals("TANK")?2:1;
             int damage=(u.type.equals("TANK")?16:u.type.equals("HERO")?20:u.type.equals("AIRCRAFT")?13:10)+4*(u.level-1);
             if(u.cd==0&&closest!=null&&nearest<=range){closest.hp-=damage;u.cd=2;revision++;}
+            else if(u.cd==0&&enemyBuilding!=null&&buildingDist<=range){
+                enemyBuilding.hp=Math.max(0,enemyBuilding.hp-damage);
+                u.cd=3;revision++;lastEvent=players.get(u.owner).name+" attacked "+enemyBuilding.type;
+            }
             else if(u.cd==0&&base!=null&&baseDist<=range){base.baseHP=Math.max(0,base.baseHP-damage);u.cd=3;revision++;}
             else if(u.type.equals("AIRCRAFT")||elapsedTicks%2==0){
                 int[] next=nextStep(u.x,u.y,u.tx,u.ty);
@@ -275,6 +298,7 @@ public final class GameCore {
             }
         }
         units.removeIf(u->u.hp<=0);
+        buildings.removeIf(b->b.hp<=0);
         for(Sector s:sectors){int capturer=-1;boolean contested=false;
             for(Unit u:units)if(dist(u.x,u.y,s.x,s.y)<=1){if(capturer<0)capturer=u.owner;else if(hostile(capturer,u.owner)){contested=true;break;}}
             if(!contested&&capturer>=0&&s.owner!=capturer){s.owner=capturer;players.get(capturer).score+=35;lastEvent=players.get(capturer).name+" captured a sector";revision++;}
@@ -332,7 +356,7 @@ public final class GameCore {
         for(Player p:players.values())b.append("P;").append(p.id).append(';').append(clean(p.name)).append(';').append(p.team).append(';').append(p.faction).append(';').append(p.ready?1:0).append(';').append(p.connected?1:0).append(';').append(p.ai?1:0).append(';').append(p.bot?1:0).append(';').append(p.gold).append(';').append(p.oil).append(';').append(p.iron).append(';').append(p.energy).append(';').append(p.baseX).append(';').append(p.baseY).append(';').append(p.baseHP).append(';').append(p.score).append('\n');
         for(Building t:buildings)b.append("B;").append(t.id).append(';').append(t.owner).append(';').append(t.type).append(';').append(t.x).append(';').append(t.y).append(';').append(t.level).append(';').append(t.hp).append(';').append(t.remainingTicks).append(';').append(t.upgradeTicks).append('\n');
         for(Unit u:units)b.append("U;").append(u.id).append(';').append(u.owner).append(';').append(u.type).append(';').append(u.x).append(';').append(u.y).append(';').append(u.tx).append(';').append(u.ty).append(';').append(u.hp).append(';').append(u.cd).append(';').append(u.level).append(';').append(u.upgradeTicks).append('\n');
-        for(Training t:trainings)b.append("Q;").append(t.id).append(';').append(t.owner).append(';').append(t.type).append(';').append(t.x).append(';').append(t.y).append(';').append(t.remainingTicks).append('\n');
+        for(Training t:trainings)b.append("Q;").append(t.id).append(';').append(t.owner).append(';').append(t.type).append(';').append(t.x).append(';').append(t.y).append(';').append(t.remainingTicks).append(';').append(t.tx).append(';').append(t.ty).append('\n');
         for(Sector s:sectors)b.append("S;").append(s.x).append(';').append(s.y).append(';').append(s.owner).append('\n');
         return b.toString();
     }
@@ -343,7 +367,7 @@ public final class GameCore {
                 case "P":Player p=new Player(Integer.parseInt(c[1]),c[2],"");p.team=Integer.parseInt(c[3]);p.faction=Integer.parseInt(c[4]);p.ready=c[5].equals("1");p.connected=c[6].equals("1");p.ai=c[7].equals("1");p.bot=c[8].equals("1");p.gold=Integer.parseInt(c[9]);p.oil=Integer.parseInt(c[10]);p.iron=Integer.parseInt(c[11]);p.energy=Integer.parseInt(c[12]);p.baseX=Integer.parseInt(c[13]);p.baseY=Integer.parseInt(c[14]);p.baseHP=Integer.parseInt(c[15]);p.score=Integer.parseInt(c[16]);w.players.put(p.id,p);break;
                 case "B":Building t=new Building(Integer.parseInt(c[1]),Integer.parseInt(c[2]),c[3],Integer.parseInt(c[4]),Integer.parseInt(c[5]));t.level=Integer.parseInt(c[6]);t.hp=Integer.parseInt(c[7]);if(c.length>8)t.remainingTicks=Integer.parseInt(c[8]);if(c.length>9)t.upgradeTicks=Integer.parseInt(c[9]);w.buildings.add(t);break;
                 case "U":Unit u=new Unit(Integer.parseInt(c[1]),Integer.parseInt(c[2]),c[3],Integer.parseInt(c[4]),Integer.parseInt(c[5]));u.tx=Integer.parseInt(c[6]);u.ty=Integer.parseInt(c[7]);u.hp=Integer.parseInt(c[8]);u.cd=Integer.parseInt(c[9]);if(c.length>10)u.level=Integer.parseInt(c[10]);if(c.length>11)u.upgradeTicks=Integer.parseInt(c[11]);w.units.add(u);break;
-                case "Q":w.trainings.add(new Training(Integer.parseInt(c[1]),Integer.parseInt(c[2]),c[3],Integer.parseInt(c[4]),Integer.parseInt(c[5]),Integer.parseInt(c[6])));break;
+                case "Q":Training q=new Training(Integer.parseInt(c[1]),Integer.parseInt(c[2]),c[3],Integer.parseInt(c[4]),Integer.parseInt(c[5]),Integer.parseInt(c[6]));if(c.length>8){q.tx=Integer.parseInt(c[7]);q.ty=Integer.parseInt(c[8]);}w.trainings.add(q);break;
                 case "S":Sector s=new Sector(Integer.parseInt(c[1]),Integer.parseInt(c[2]));s.owner=Integer.parseInt(c[3]);w.sectors.add(s);break;
                 default:break;
             }}catch(Exception e){throw new IllegalArgumentException("Malformed state: "+c[0],e);}

@@ -99,6 +99,7 @@ public final class LanRoom {
                 case "UPGRADE":if(c.length>=2)success=world.upgrade(id,Integer.parseInt(c[1]));break;
                 case "UPGRADE_UNIT":if(c.length>=2)success=world.upgradeUnit(id,Integer.parseInt(c[1]));break;
                 case "TRAIN":if(c.length>=2)success=world.recruit(id,c[1]);break;
+                case "TRAIN_AT":if(c.length>=4)success=world.recruitAt(id,c[1],Integer.parseInt(c[2]),Integer.parseInt(c[3]));break;
                 case "MOVE":if(c.length>=4)success=world.move(id,Integer.parseInt(c[1]),Integer.parseInt(c[2]),Integer.parseInt(c[3]));break;
                 case "LEAVE":if(!host){GameCore.Player p=world.player(id);if(p!=null)world.disconnect(id,true);success=true;}break;
                 default:break;

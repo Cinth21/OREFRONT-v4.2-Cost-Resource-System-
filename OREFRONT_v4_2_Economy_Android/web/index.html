@@ -38,6 +38,7 @@
  </section>
  <section id="battle" class="screen hidden">
   <header class="brand compact battleBrand"><span class="emblem"><svg><use href="#ic-crystal"/></svg></span><div class="logoCopy"><h1>OREFRONT</h1><small>AI COMMAND WARS <span class="goldmark">///</span></small></div><span class="status" id="gameMode">AI OFFLINE</span><button class="exit" data-action="LEAVE">EXIT</button></header>
+  <div class="battleControls soloControl hidden"><small>SOLO AI CONTROLS</small><button data-action="PAUSE" id="pauseGame">PAUSE</button><button data-action="RESTART">RESTART</button></div>
   <div class="resources" id="resources">
    <div class="resource"><svg class="resourceIcon goldIcon"><use href="#ic-gold"/></svg><section><span>GOLD</span><b id="gold">0</b></section></div>
    <div class="resource"><svg class="resourceIcon oilIcon"><use href="#ic-oil"/></svg><section><span>OIL</span><b id="oil">0</b></section></div>
@@ -47,6 +48,8 @@
   </div>
   <div class="battlefield" id="battlefield">
    <div id="world3d"></div>
+   <div id="deploymentGuide" class="deploymentGuide hidden">GREEN = AVAILABLE SLOT • TAP TO PLACE <button data-action="CANCEL_TARGET">CANCEL</button></div>
+   <div id="pauseCurtain" class="pauseCurtain hidden"><strong>GAME PAUSED</strong><span>AI match is frozen</span><button data-action="PAUSE">RESUME BATTLE</button></div>
    <div class="mapTop"><span class="mapBadge timer" id="timer">◷ 10:00</span><span class="mapBadge mapName"><svg><use href="#ic-mountain"/></svg><span id="mapLabel">MAP: Highlands</span></span><span class="mapBadge zoomText" id="zoomLabel">ZOOM 100%</span></div>
    <div class="cameraButtons"><button id="zoomPlus" aria-label="Zoom in">+</button><button id="zoomMinus" aria-label="Zoom out">−</button><button id="fitCamera">FIT</button><button id="rotateCamera">↻</button></div>
    <canvas id="minimap" width="160" height="125" aria-label="Minimap"></canvas>
@@ -58,6 +61,7 @@
    <div class="tabs"><button data-tab="0" class="active"><svg><use href="#ic-hammer"/></svg> BUILD</button><button data-tab="1"><svg><use href="#ic-helmet"/></svg> UNITS</button><button data-tab="2"><svg><use href="#ic-up"/></svg> UPGRADE</button></div>
    <div class="economyCaption"><span>LIVE MARKET • COSTS IN GOLD / IRON / OIL / POWER</span><span id="walletCaption">Current balance shown beside cost</span></div>
    <div class="buildGrid" id="actionGrid"></div>
+   <div id="unitRoster" class="unitRoster hidden"></div>
    <div id="productionQueue" class="productionQueue hidden" aria-live="polite"></div>
   </div>
   <div id="intelHint" class="hint"><svg><use href="#ic-chevron"/></svg><span>AI INTEL • Awaiting orders</span></div>

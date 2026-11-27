@@ -44,6 +44,12 @@ export class BattleRenderer {
   this.scene.add(this.ghost);
   this.clock=new THREE.Clock();this.pointerIds=new Map();this.lastPinch=0;this.rotationStart=0;this.lastAngle=0;
   this.interactionMoved=false;this.lastTouchTime=0;this.onCamera=null;
+  this.labels=new Map();this.labelLayer=document.createElement('div');
+  this.labelLayer.className='entityLabels';this.el.appendChild(this.labelLayer);
+  this.tracers=[];
+  this.placeGuide=new THREE.InstancedMesh(new THREE.BoxGeometry(.84,.025,.84),
+    new THREE.MeshBasicMaterial({color:0x3df5b1,transparent:true,opacity:.31,depthWrite:false}),W*H);
+  this.placeGuide.visible=false;this.scene.add(this.placeGuide);
   this._installGestures();this._rebuildStatic(0,[]);
   this.composer=null;this._resize();this._observer=new ResizeObserver(()=>this._resize());this._observer.observe(element);
   this.setQuality(localStorage.getItem('orefrontGraphics')||'medium');
@@ -197,7 +203,7 @@ export class BattleRenderer {
  }
  update(s){if(!s)return;let w=s.world;
   this.selection={unit:s.selectedUnit,building:s.selectedBuilding,placement:s.placement,myId:s.myId};
-  this._setGhostType(s.placement,s.myId);
+  this._setGhostType(s.placement,s.myId);if(!s.placement)this.hover=null;
   this.state=s;
   if(!w)return;
   let rock=w.rock||[];
@@ -205,18 +211,18 @@ export class BattleRenderer {
   if(this.state?.world && this.previousWorld){
    const previous=this.previousWorld;
    for(const p of w.players||[]){let old=previous.players?.find(q=>q.id===p.id);
-    if(old&&old.baseHP>p.baseHP)this._burst(p.baseX,p.baseY,0xff5834,10);
+    if(old&&old.baseHP>p.baseHP){this._burst(p.baseX,p.baseY,0xff5834,10);this._damageTracer(p.id,p.baseX,p.baseY,w);}
    }
    for(const b of w.buildings||[]){let old=previous.buildings?.find(q=>q.id===b.id);
-    if(old&&old.hp>b.hp)this._burst(b.x,b.y,0xffa14d,5);
+    if(old&&old.hp>b.hp){this._burst(b.x,b.y,0xffa14d,5);this._damageTracer(b.owner,b.x,b.y,w);}
    }
    for(const u of w.units||[]){let old=previous.units?.find(q=>q.id===u.id);
-    if(old&&old.hp>u.hp)this._burst(u.x,u.y,0xffd16c,4);
+    if(old&&old.hp>u.hp){this._burst(u.x,u.y,0xffd16c,4);this._damageTracer(u.owner,u.x,u.y,w);}
     if(old&&old.cd===0&&u.cd>0)this._burst(u.x,u.y,0xffec8c,3);
    }
   }
   this.previousWorld=JSON.parse(JSON.stringify(w));
-  this._updateGraph(w);this._updateCameraReadout();
+  this._updateGraph(w);this._refreshLabels(w);this._updatePlaceGuide(w);this._updateCameraReadout();
  }
  _updateCameraReadout(){document.querySelector('#zoomLabel').textContent=`ZOOM ${Math.round(this.goalZoom*100)}%`;
   if(typeof this.onCamera==='function')this.onCamera(this.viewport);}
@@ -258,7 +264,7 @@ export class BattleRenderer {
    if(this.pointerIds.size===2)this._startMulti();});
   c.addEventListener('pointermove',e=>{
    const prev=this.pointerIds.get(e.pointerId);if(!prev)return;
-   if(this.state?.placement)this.hover=this.getTile(e.clientX,e.clientY);
+   // Ghost is anchored on tap only. Dragging changes camera, not build placement.
    this.pointerIds.set(e.pointerId,[e.clientX,e.clientY]);if(this.pointerIds.size===2){this.interactionMoved=true;
     const a=[...this.pointerIds.values()];const dist=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);
     const angle=Math.atan2(a[1][1]-a[0][1],a[1][0]-a[0][0]);
@@ -276,7 +282,7 @@ export class BattleRenderer {
    if(hadTwo){let a=[...this.pointerIds.values()];const ending=Math.atan2(a[1][1]-a[0][1],a[1][0]-a[0][0]);
      const diff=ending-this.rotationStart;if(Math.abs(diff)>.28)this.rotate45(diff>0?1:-1);}
    this.pointerIds.delete(e.pointerId);this.lastPinch=0;
-   if(!hadTwo&&!this.interactionMoved&&prev){const tile=this.getTile(e.clientX,e.clientY);if(tile)this.onTile?.(tile[0],tile[1]);}
+   if(!hadTwo&&!this.interactionMoved&&prev){const tile=this.getTile(e.clientX,e.clientY);if(tile){if(this.state?.placement)this.hover=tile;this.onTile?.(tile[0],tile[1]);}}
    if(hadTwo)this.interactionMoved=true;
   };
   c.addEventListener('pointerup',release);c.addEventListener('pointercancel',e=>{this.pointerIds.delete(e.pointerId);});
@@ -340,6 +346,11 @@ export class BattleRenderer {
       const good=this._validGhost(this.hover[0],this.hover[1]);this.ghostMaterial.color.setHex(good?0x32ef9e:0xf04d6b);
     }else this.ghost.visible=false;
   }
+  for(let i=this.tracers.length-1;i>=0;i--){const s=this.tracers[i];s.life-=dt;
+   s.mesh.material.opacity=Math.max(0,s.life/.36);
+   if(s.life<=0){this.scene.remove(s.mesh);s.mesh.geometry.dispose();s.mesh.material.dispose();this.tracers.splice(i,1);}
+  }
+  if(this.frameCount%3===0)this._drawEntityLabels();
   // Low/mid quality defaults avoid expensive postprocessing on phones.
   if(this.composer)this.composer.render();else this.renderer.render(this.scene,this.camera);
   if((this.frameCount=(this.frameCount||0)+1)%12===0){this.viewport=this.getViewport();if(this.onCamera)this.onCamera(this.viewport);}
@@ -348,6 +359,78 @@ export class BattleRenderer {
   for(let i=0;i<num;i++){let r=hash(x+i,z+i,i),a=r*6.283,s=.5+hash(x,z,i+50)*1.2;
    this.particles.push({x,y:.35,z,vx:Math.cos(a)*s,vy:1.6+Math.random(),vz:Math.sin(a)*s,life:.6,ttl:.6,c:new THREE.Color(c)});
   }if(this.particles.length>180)this.particles.splice(0,this.particles.length-180);
+ }
+ /** HP/name cards are projected from real 3D objects each frame, not baked in textures. */
+ _refreshLabels(w){const active=new Set();
+  for(const [key,obj] of this.graph){if(!(key.startsWith('hq')||key.startsWith('b')||key.startsWith('u')))continue;
+   const data=key.startsWith('hq')?obj.userData.props.p:key.startsWith('b')?obj.userData.props.b:obj.userData.props.u;
+   if(!data)continue;
+   const owner=key.startsWith('hq')?data.id:data.owner;
+   const player=w.players.find(p=>p.id===owner);
+   const own=owner===this.state.myId;
+   const type=key.startsWith('hq')?'COMMAND CENTER':data.type;
+   const hp=key.startsWith('hq')?data.baseHP:data.hp;
+   const max=key.startsWith('hq')?260:key.startsWith('b')?110+70*((data.level||1)-1):
+       ({SOLDIER:52,TANK:100,AIRCRAFT:65,HERO:135}[type]||52)+25*((data.level||1)-1);
+   active.add(key);
+   let item=this.labels.get(key);
+   if(!item){const el=document.createElement('div');el.className='entityHP'+(own?'':' enemy');
+    const title=document.createElement('span');title.className='hpTitle';
+    const track=document.createElement('span');track.className='hpTrack';
+    const fill=document.createElement('i');track.appendChild(fill);
+    const number=document.createElement('small');number.className='hpText';
+    el.append(title,track,number);this.labelLayer.appendChild(el);
+    item={el,title,fill,number};this.labels.set(key,item);}
+   item.title.textContent=(own?'YOU • '+(player?.name||'COMMANDER'):(player?.name||'ENEMY'))+' • '+type;
+   item.fill.style.width=`${Math.max(0,Math.min(100,hp/Math.max(1,max)*100))}%`;
+   item.number.textContent=`${Math.max(0,hp)}/${max} HP`;
+   item.el.classList.toggle('highlight',(key==='u'+this.selection.unit)||(key==='b'+this.selection.building));
+  }
+  for(const [key,item] of this.labels)if(!active.has(key)){item.el.remove();this.labels.delete(key);}
+ }
+ _drawEntityLabels(){const width=this.width,height=this.height;
+  for(const [key,item] of this.labels){const obj=this.graph.get(key);if(!obj){item.el.style.display='none';continue;}
+   const isUnit=key.startsWith('u');
+   const p=obj.userData.pos;
+   const y=key.startsWith('hq')?2.25:isUnit?(obj.userData.props.u?.type==='AIRCRAFT'?2.6:.94):1.7;
+   const proj=new THREE.Vector3(obj.position.x,y,obj.position.z).project(this.camera);
+   const far=proj.z>1||proj.z< -1||Math.abs(proj.x)>1||Math.abs(proj.y)>1;
+   const crowd=isUnit&&this.goalZoom<.80&&obj.userData.props.u?.type!=='HERO'&&key!=='u'+this.selection.unit;
+   item.el.style.display=far||crowd?'none':'flex';
+   if(!far&&!crowd){const sx=(proj.x+1)*width/2,sy=(1-proj.y)*height/2;
+    item.el.style.left=sx+'px';item.el.style.top=sy+'px';}
+  }
+ }
+ /** Shows valid building slots without affecting any game rules or camera gestures. */
+ _updatePlaceGuide(w){const active=!!this.state?.placement;
+  this.placeGuide.visible=active;if(!active)return;
+  let n=0;for(let x=1;x<W-1;x++)for(let z=1;z<H-1;z++)if(this._validGhost(x,z)){
+   this.tmp.position.set(x,.19,z);this.tmp.scale.set(1,1,1);this.tmp.rotation.set(0,0,0);
+   this.tmp.updateMatrix();this.placeGuide.setMatrixAt(n++,this.tmp.matrix);
+  }
+  this.placeGuide.count=n;this.placeGuide.instanceMatrix.needsUpdate=true;
+ }
+ /** A cheap animated projectile tracer, driven by HP changes in authoritative snapshots. */
+ _damageTracer(victimOwner,x,z,w){let source=null,best=999;
+  const victim=w.players.find(p=>p.id===victimOwner);
+  const hostile=id=>w.players.find(p=>p.id===id)?.team!==victim?.team;
+  for(const u of w.units||[])if(u.hp>0&&hostile(u.owner)){
+   const d=Math.abs(u.x-x)+Math.abs(u.y-z);
+   if(d<best&&d<=4){source=[u.x,u.y];best=d;}}
+  for(const b of w.buildings||[])if(b.type==='TURRET'&&b.hp>0&&hostile(b.owner)){
+   const d=Math.abs(b.x-x)+Math.abs(b.y-z);
+   if(d<best&&d<=3){source=[b.x,b.y];best=d;}}
+  if(!source||this.quality==='low')return;
+  const a=new THREE.Vector3(source[0],.9,source[1]);
+  const end=new THREE.Vector3(x,.6,z);const delta=end.clone().sub(a),length=delta.length();
+  if(length<.04)return;
+  const geo=new THREE.CylinderGeometry(.026,.039,1,5);
+  const mat=new THREE.MeshBasicMaterial({color:0xffdb6b,transparent:true,opacity:.95,depthWrite:false});
+  const mesh=new THREE.Mesh(geo,mat);mesh.position.copy(a).add(end).multiplyScalar(.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());mesh.scale.y=length;
+  this.scene.add(mesh);this.tracers.push({mesh,life:.36});
+  if(this.tracers.length>24){const old=this.tracers.shift();this.scene.remove(old.mesh);old.mesh.geometry.dispose();old.mesh.material.dispose();}
+  this._burst(source[0],source[1],0xffd36c,3);
  }
  _validGhost(x,z){const w=this.state?.world,me=w?.players.find(p=>p.id===this.selection.myId);
   if(!w||!me||x<1||z<1||x>=W-1||z>=H-1)return false;

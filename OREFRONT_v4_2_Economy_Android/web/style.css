@@ -76,3 +76,28 @@ button.big{width:100%;min-height:67px;margin:6px 0;font-size:17px}select{min-hei
 .purchaseProblem{border:1px solid #a9475b;padding:9px;color:#ff9da7;background:#36192396;font-size:12px;border-radius:5px;margin-top:8px}
 .purchaseButtons{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px}
 @media (max-width:370px){#actionGrid .shopItem{padding:7px;min-height:135px}#actionGrid .shopItem .costCell{font-size:9px}#actionGrid .shopItem .itemTop{font-size:11px}}
+
+/* v4.3: visual HP overlays + separate camera/build controls */
+.battleControls{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:5px 11px;background:#091b2ce8;border-bottom:1px solid #31627b}.battleControls small{font-size:10px;color:#70dbe5;margin-right:auto}.battleControls button{min-height:33px;font-size:10px;padding:5px 9px;border-color:#45a9b4;color:#96f8ff;white-space:nowrap}
+.battleBrand{gap:5px}.battleBrand .status{margin-left:auto}.battleBrand .logoCopy{min-width:0}
+.deploymentGuide{position:absolute;z-index:6;left:8px;right:55px;top:54px;display:flex;gap:5px;align-items:center;width:max-content;max-width:calc(100% - 60px);padding:5px 8px;border-radius:4px;background:#072132ef;border:1px solid #36ddba;color:#adffe0;font-size:10px;font-weight:900;pointer-events:none}
+.deploymentGuide button{pointer-events:auto;padding:4px 6px;font-size:10px;color:#ffb1ac;border-color:#974454}
+.pauseCurtain{position:absolute;z-index:11;inset:0;display:flex;flex-direction:column;gap:13px;align-items:center;justify-content:center;background:#05101be9;color:#a8f6ff;font-size:15px}
+.pauseCurtain strong{font-size:30px;color:#ffd16c;text-shadow:0 0 18px #ffbb33a3}
+.pauseCurtain button{border-color:#43ffcd;color:white;padding:10px 22px;background:#107278}
+.entityLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+.entityHP{position:absolute;min-width:58px;max-width:144px;display:flex;flex-direction:column;gap:2px;align-items:center;transform:translate(-50%,-100%);will-change:transform;text-align:center}
+.entityHP .hpTitle{display:block;white-space:nowrap;font-size:9px;font-weight:900;max-width:144px;overflow:hidden;text-overflow:ellipsis;padding:2px 5px;color:white;border:1px solid #399bbc;background:#081e2de8;text-shadow:0 1px 2px black;border-radius:3px}
+.entityHP.enemy .hpTitle{border-color:#f76569;color:#ffbcb8}
+.entityHP .hpTrack{width:65px;height:5px;background:#290d19ec;border-radius:4px;overflow:hidden;border:1px solid #16323a}
+.entityHP .hpTrack i{display:block;height:100%;background:#4ae58c;transition:width .22s linear}
+.entityHP .hpText{font-size:9px;font-weight:900;color:#d7edff;text-shadow:0 1px 2px black}
+.entityHP.enemy .hpTrack i{background:#ff5960}
+.entityHP.highlight .hpTitle{box-shadow:0 0 9px #5afaff}
+@media(max-width:390px){.battleBrand .logoCopy h1{font-size:17px}.battleBrand .logoCopy small{font-size:8px}.battleControls button{font-size:9px;padding:6px 5px}}
+
+.unitRoster{margin:9px 0;padding:7px;border:1px solid #2b6d81;background:#051927bb;border-radius:6px}
+.unitRoster>strong{display:block;font-size:10px;color:#74edff;letter-spacing:.5px;margin-bottom:6px}
+.unitRosterList{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;max-width:100%;padding-bottom:5px}
+.unitRosterList .rosterUnit{min-width:124px;min-height:34px;font-size:11px;padding:5px 7px;white-space:nowrap}
+.unitRosterList .rosterUnit.chosen{border-color:#45e9e6;color:#b8ffff;box-shadow:0 0 8px #12e1d75c}

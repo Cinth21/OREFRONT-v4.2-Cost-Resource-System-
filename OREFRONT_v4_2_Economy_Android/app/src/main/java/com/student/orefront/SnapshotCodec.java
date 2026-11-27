@@ -46,7 +46,7 @@ public final class SnapshotCodec {
         out.put("units",units);
         JSONArray trainings=new JSONArray();for(GameCore.Training t:w.trainings)trainings.put(new JSONObject()
             .put("id",t.id).put("owner",t.owner).put("type",t.type)
-            .put("x",t.x).put("y",t.y).put("remainingTicks",t.remainingTicks));
+            .put("x",t.x).put("y",t.y).put("tx",t.tx).put("ty",t.ty).put("remainingTicks",t.remainingTicks));
         out.put("trainings",trainings);
         JSONObject catalog=new JSONObject();
         JSONObject buildCatalog=new JSONObject(),unitCatalog=new JSONObject();

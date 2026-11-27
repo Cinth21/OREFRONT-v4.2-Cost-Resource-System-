@@ -47,11 +47,12 @@ public final class MainActivity extends Activity implements LanRoom.Listener {
     private volatile GameCore state;
     private LanRoom.Server server;
     private LanRoom.Client client;
-    private boolean offline=false,connected=false;
+    private boolean offline=false,connected=false,paused=false;
+    private int offlineDifficulty=0;
     private String room="",hostIP="",info="",intel="",username="Commander";
     private String token=UUID.randomUUID().toString();
     private int myId=0,selectedPlayer=0,selectedUnit=-1,selectedBuilding=-1,tab=0;
-    private String placement="";
+    private String placement="",deployment="";
 
     @Override public void onCreate(Bundle b){super.onCreate(b);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
@@ -63,8 +64,8 @@ public final class MainActivity extends Activity implements LanRoom.Listener {
         getPreferences(0).edit().putString("token",token).apply();
         view=new AppWebView(this);setContentView(view);
         offlineClock.scheduleAtFixedRate(()->{
-            if(!offline||state==null||!state.phase.equals("PLAY"))return;
-            ui.post(()->{if(offline&&state!=null&&state.phase.equals("PLAY")){state.tick();view.invalidate();}});
+            if(!offline||paused||state==null||!state.phase.equals("PLAY"))return;
+            ui.post(()->{if(offline&&!paused&&state!=null&&state.phase.equals("PLAY")){state.tick();view.invalidate();}});
         },500,500,TimeUnit.MILLISECONDS);
     }
     @Override protected void onDestroy(){leaveRoom();offlineClock.shutdownNow();super.onDestroy();}
@@ -82,8 +83,8 @@ public final class MainActivity extends Activity implements LanRoom.Listener {
     private void leaveRoom(){
         if(client!=null){client.command("LEAVE");client.close();client=null;}
         if(server!=null){server.close();server=null;}
-        offline=false;connected=false;page=Page.HOME;room="";hostIP="";state=null;
-        placement="";selectedUnit=-1;selectedBuilding=-1;tab=0;info="";intel="";
+        offline=false;paused=false;connected=false;page=Page.HOME;room="";hostIP="";state=null;
+        placement="";deployment="";selectedUnit=-1;selectedBuilding=-1;tab=0;info="";intel="";
         if(view!=null){view.camera.reset();view.visualPositions.clear();view.invalidate();}
     }
     private void chooseName(Runnable next){EditText input=new EditText(this);input.setSingleLine(true);input.setText(username);input.setSelectAllOnFocus(true);
@@ -92,9 +93,20 @@ public final class MainActivity extends Activity implements LanRoom.Listener {
                 getPreferences(0).edit().putString("name",username).apply();next.run();}).show();}
     private void startAI(){new AlertDialog.Builder(this).setTitle("Choose opponent intelligence")
         .setItems(new String[]{"EASY • 2 enemy factions","MEDIUM • 3 enemy factions","HARD • 5 enemy factions"},(d,which)->{
-            leaveRoom();offline=true;connected=true;state=new GameCore();state.addOfflineAI(which==0?2:which==1?3:5,which);
+            leaveRoom();offline=true;paused=false;offlineDifficulty=which;connected=true;state=new GameCore();state.addOfflineAI(which==0?2:which==1?3:5,which);
+            if(state.player(0)!=null)state.player(0).name=username;
             page=Page.BATTLE;myId=0;info="AI factions use economy, combat priorities and BFS routing.";view.invalidate();
         }).show();}
+    private void restartOffline(){
+        if(!offline)return;
+        GameCore fresh=new GameCore();
+        int n=offlineDifficulty==0?2:offlineDifficulty==1?3:5;
+        fresh.addOfflineAI(n,offlineDifficulty);
+        if(fresh.player(0)!=null)fresh.player(0).name=username;
+        state=fresh;paused=false;deployment="";placement="";
+        selectedUnit=-1;selectedBuilding=-1;tab=0;
+        info="Battle restarted";view.invalidate();
+    }
     private void host(){leaveRoom();new Thread(()->{try{
         LanRoom.Server s=new LanRoom.Server(username,token,this);
         ui.post(()->{server=s;room=s.code();hostIP=s.ip();connected=true;page=Page.LOBBY;
@@ -128,12 +140,13 @@ public final class MainActivity extends Activity implements LanRoom.Listener {
                     .setNegativeButton("Cancel",null).show();}info="";view.invalidate();});
     },"orefront-discovery").start();}
     private boolean command(String order){
-        if(offline){if(state==null)return false;String[] c=order.split("\\|");boolean ok=false;
+        if(offline){if(state==null||paused)return false;String[] c=order.split("\\|");boolean ok=false;
             try{switch(c[0]){
                 case "BUILD":ok=state.build(0,c[1],Integer.parseInt(c[2]),Integer.parseInt(c[3]));break;
                 case "UPGRADE":ok=state.upgrade(0,Integer.parseInt(c[1]));break;
                 case "UPGRADE_UNIT":ok=state.upgradeUnit(0,Integer.parseInt(c[1]));break;
                 case "TRAIN":ok=state.recruit(0,c[1]);break;
+                case "TRAIN_AT":ok=state.recruitAt(0,c[1],Integer.parseInt(c[2]),Integer.parseInt(c[3]));break;
                 case "MOVE":ok=state.move(0,Integer.parseInt(c[1]),Integer.parseInt(c[2]),Integer.parseInt(c[3]));break;
                 default:break;
             }}catch(Exception ignored){}
@@ -164,13 +177,13 @@ public final class MainActivity extends Activity implements LanRoom.Listener {
     }
     private void actionChoice(String choice){if(state==null||!state.phase.equals("PLAY"))return;
         if(Arrays.asList(GameCore.BUILDINGS).contains(choice)){
-            placement=placement.equals(choice)?"":choice;info="Tap a free tile close to your HQ to build "+choice;
+            deployment="";placement=placement.equals(choice)?"":choice;info="Green tiles are buildable. Drag pans camera; tap chooses tile for "+choice;
         }else if(Arrays.asList(GameCore.TROOPS).contains(choice)){command("TRAIN|"+choice);placement="";}
         else if(choice.equals("UPGRADE")){if(selectedBuilding<0)toast("Select one of your buildings first");else command("UPGRADE|"+selectedBuilding);}
         else if(choice.equals("AI CONTROL")){if(amHost())takeoverDialog();else toast("Only the host can assign AI takeover");}
         view.invalidate();
     }
-    private void mapTapped(float sx,float sy){if(state==null||!state.phase.equals("PLAY"))return;
+    private void mapTapped(float sx,float sy){if(state==null||paused||!state.phase.equals("PLAY"))return;
         // The hit test is the exact inverse of the diamond-centre isometric projection.
         int[] tile=view.camera.tileAt(sx,sy);
         int col=tile[0],row=tile[1];
@@ -199,6 +212,16 @@ public final class MainActivity extends Activity implements LanRoom.Listener {
             if(command("BUILD|"+c[0]+"|"+x+"|"+y)){placement="";info="Construction started: "+c[0];}
         }catch(Exception ignored){toast("Invalid location");}
     }
+    private void confirmTrainAt(String arg){
+        String[] parts=arg.split("\\|",-1);
+        if(parts.length!=3||!deployment.equals(parts[0]))return;
+        try{int x=Integer.parseInt(parts[1]),y=Integer.parseInt(parts[2]);
+            if(command("TRAIN_AT|"+parts[0]+"|"+x+"|"+y)){
+                info=parts[0]+" queued: rally point "+x+","+y;
+                deployment="";
+            }
+        }catch(NumberFormatException ignored){toast("Invalid rally coordinates");}
+    }
     private void cycleSetting(int i){if(state==null||!amHost())return;GameCore w=state;
         switch(i){
             case 0:configure("MAX",""+(w.maxPlayers>=6?2:w.maxPlayers+1));break;
@@ -213,8 +236,15 @@ public final class MainActivity extends Activity implements LanRoom.Listener {
     }
     /** Receives a grid coordinate from the Three.js raycaster. Rules are unchanged. */
     private void mapCellTapped(int col,int row){
-        if(state==null||!state.phase.equals("PLAY")||!GameCore.in(col,row))return;
-        if(!placement.isEmpty()){requestPurchasePrompt("BUILD",placement,col,row);return;}
+        if(state==null||paused||!state.phase.equals("PLAY")||!GameCore.in(col,row))return;
+        if(!deployment.isEmpty()){
+            if(state.rock[col][row]){toast("Invalid rally point: blocked tile");return;}
+            requestPurchasePrompt("TRAIN_AT",deployment,col,row);return;
+        }
+        if(!placement.isEmpty()){
+            if(!state.canBuildAt(myId,placement,col,row)){toast("Blocked tile. Choose a glowing green building slot.");return;}
+            requestPurchasePrompt("BUILD",placement,col,row);return;
+        }
         for(GameCore.Unit u:state.units)if(u.owner==myId&&u.x==col&&u.y==row){
             selectedUnit=u.id;selectedBuilding=-1;info=u.type+" selected • tap destination";view.invalidate();return;}
         for(GameCore.Building b:state.buildings)if(b.owner==myId&&b.x==col&&b.y==row){
@@ -230,6 +260,7 @@ public final class MainActivity extends Activity implements LanRoom.Listener {
             j.put("username",username);j.put("info",info);j.put("intel",intel);
             j.put("selectedPlayer",selectedPlayer);j.put("selectedUnit",selectedUnit);
             j.put("selectedBuilding",selectedBuilding);j.put("tab",tab);j.put("placement",placement);
+            j.put("deployment",deployment).put("paused",paused);
             if(state!=null)j.put("world",SnapshotCodec.toJSON(state));
             view.evaluateJavascript("window.Game && window.Game.receive("+j.toString()+")",null);
         }catch(Exception ex){android.util.Log.e("OREFRONT3D","Snapshot error",ex);}
@@ -241,7 +272,7 @@ public final class MainActivity extends Activity implements LanRoom.Listener {
     private void dispatch(String a,String arg){
         switch(a){
             case "SYNC":break;
-            case "AI":startAI();break;
+            case "AI":chooseName(this::startAI);break;
             case "HOST":chooseName(()->host());break;
             case "JOIN":chooseName(()->manualJoin());break;
             case "SEARCH":searchRooms();break;
@@ -251,6 +282,28 @@ public final class MainActivity extends Activity implements LanRoom.Listener {
             case "READY":if(state!=null&&state.player(myId)!=null)command("READY|"+(state.player(myId).ready?"0":"1"));break;
             case "START":if(amHost())command("START");break;
             case "BUILD":if(Arrays.asList(GameCore.BUILDINGS).contains(arg))actionChoice(arg);break;
+            case "PAUSE":if(offline&&state!=null&&state.phase.equals("PLAY")){
+                paused=!paused;info=paused?"GAME PAUSED":"Battle resumed";
+            }break;
+            case "RESTART":if(offline)new AlertDialog.Builder(this)
+                .setTitle("Restart AI battle?")
+                .setMessage("All progress in the current AI match will be lost.")
+                .setNegativeButton("CANCEL",null)
+                .setPositiveButton("RESTART",(d,w)->restartOffline()).show();break;
+            case "SELECT_UNIT":if(state!=null&&state.phase.equals("PLAY"))try{
+                int id=Integer.parseInt(arg);
+                for(GameCore.Unit u:state.units)if(u.owner==myId&&u.id==id){
+                    selectedUnit=id;selectedBuilding=-1;placement="";deployment="";
+                    info="Selected "+u.type+". Tap the map to command movement.";break;
+                }
+            }catch(NumberFormatException ignored){}break;
+            case "CANCEL_TARGET":placement="";deployment="";info="Placement cancelled";break;
+            case "DEPLOY_TYPE":if(state!=null&&state.phase.equals("PLAY")&&GameCosts.unit(arg)!=null){
+                deployment=deployment.equals(arg)?"":arg;placement="";
+                info=deployment.isEmpty()?"Deployment cancelled":"Tap a free tile: new "+arg+" will deploy there after training";
+            }break;
+            case "CANCEL_DEPLOY":deployment="";info="Deployment cancelled";break;
+            case "CONFIRM_TRAIN_AT":confirmTrainAt(arg);break;
             case "TRAIN":if(Arrays.asList(GameCore.TROOPS).contains(arg))requestPurchasePrompt("TRAIN",arg,-1,-1);break;
             case "CONFIRM_BUILD":confirmBuild(arg);break;
             case "CONFIRM_TRAIN":if(GameCosts.unit(arg)!=null)command("TRAIN|"+arg);break;
@@ -260,7 +313,7 @@ public final class MainActivity extends Activity implements LanRoom.Listener {
                 else if(selectedUnit>=0)requestPurchasePrompt("UPGRADE_UNIT",""+selectedUnit,-1,-1);
                 else toast("Select one of your buildings or units first");break;
             case "AI_TAKEOVER":if(amHost())takeoverDialog();break;
-            case "TAB":try{int n=Integer.parseInt(arg);if(n>=0&&n<3){tab=n;placement="";}}catch(Exception ignored){}break;
+            case "TAB":try{int n=Integer.parseInt(arg);if(n>=0&&n<3){tab=n;placement="";deployment="";}}catch(Exception ignored){}break;
             case "SETTING":try{int n=Integer.parseInt(arg);if(n>=0&&n<=6)cycleSetting(n);}catch(Exception ignored){}break;
             case "SELECT_PLAYER":try{int n=Integer.parseInt(arg);if(n>=0&&n<6)selectedPlayer=n;}catch(Exception ignored){}break;
             case "TEAM":if(amHost()&&state!=null){GameCore.Player p=state.player(selectedPlayer);if(p!=null)command("TEAM|"+p.id+"|"+((p.team+1)%6));}break;
