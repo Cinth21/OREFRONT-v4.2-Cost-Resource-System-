@@ -1,4 +1,4 @@
-name: Build OREFRONT v4.2 Economy + 3D APK
+name: Build OREFRONT v4.4 Expanded RTS APK
 on:
   push:
     branches: [main]
@@ -29,14 +29,14 @@ jobs:
       - name: Run price, resource, build, training, upgrade, AI, LAN and camera tests
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
-          mkdir -p /tmp/orefront-v42-tests
-          javac -d /tmp/orefront-v42-tests \
+          mkdir -p /tmp/orefront-v44-tests
+          javac -d /tmp/orefront-v44-tests \
             app/src/main/java/com/student/orefront/GameCosts.java \
             app/src/main/java/com/student/orefront/GameCore.java \
             app/src/main/java/com/student/orefront/LanRoom.java \
             app/src/main/java/com/student/orefront/IsoCamera.java tests/*.java
-          for test in StrategySmokeTest SixPlayerLanTest BattleResultsTest EnhancedFeatureTest IsoCameraTest CostSystemTest; do
-            java -cp /tmp/orefront-v42-tests "$test"
+          for test in StrategySmokeTest SixPlayerLanTest BattleResultsTest EnhancedFeatureTest IsoCameraTest CostSystemTest ExpandedBattlefieldTest; do
+            java -cp /tmp/orefront-v44-tests "$test"
           done
       - name: Bundle Three.js and HUD into offline APK assets
         working-directory: ${{ env.PROJECT_DIR }}
@@ -57,10 +57,10 @@ jobs:
         run: gradle :app:assembleDebug --no-daemon
       - name: Rename APK
         working-directory: ${{ env.PROJECT_DIR }}
-        run: cp app/build/outputs/apk/debug/app-debug.apk OREFRONT-v4.2-Economy-3D.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk OREFRONT-v4.4-Expanded-RTS.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: OREFRONT-v4.2-Economy-Android
-          path: ${{ env.PROJECT_DIR }}/OREFRONT-v4.2-Economy-3D.apk
+          name: OREFRONT-v4.4-Android
+          path: ${{ env.PROJECT_DIR }}/OREFRONT-v4.4-Expanded-RTS.apk
           retention-days: 30
