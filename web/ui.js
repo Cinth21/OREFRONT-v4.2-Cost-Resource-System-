@@ -105,7 +105,7 @@ function shopCard(spec,active=false){const b=node('button','shopItem'+(active?' 
  b.appendChild(foot);
  if(spec.affordable){b.addEventListener('click',()=>{
   if(spec.kind==='BUILD')act('BUILD',spec.key);
-  else if(spec.kind==='TRAIN')act('DEPLOY_TYPE',spec.key);
+  else if(spec.kind==='TRAIN')showPurchase('TRAIN',spec.key);
   else showPurchase(spec.kind,String(spec.key),-1,-1);
  });}
  return b;
@@ -114,18 +114,37 @@ function fillActions(s){const w=s.world,me=playerByID(w,s.myId);
  const sig=JSON.stringify([s.tab,s.placement,s.deployment,s.host,s.selectedBuilding,s.selectedUnit,
   me?.gold,me?.oil,me?.iron,me?.energy,
   (w?.buildings||[]).map(b=>[b.id,b.level,b.remainingTicks>0,b.upgradeTicks>0]).join(','),
-  (w?.units||[]).map(u=>[u.id,u.level,u.upgradeTicks>0]).join(','),(w?.trainings||[]).length]);
+  (w?.units||[]).map(u=>[u.id,u.level,u.order,u.upgradeTicks>0]).join(','),(w?.trainings||[]).length]);
  if(sig===actionSignature)return;actionSignature=sig;const g=$('actionGrid');g.replaceChildren();
  if(s.tab===0){for(const name of ['MINE','REFINERY','GENERATOR','BARRACKS','FACTORY','AIRFIELD','TURRET']){
   const spec=getCostSpec('BUILD',name,s);if(spec)g.appendChild(shopCard(spec,s.placement===name));
- }}else if(s.tab===1){for(const name of ['SOLDIER','TANK','AIRCRAFT','HERO']){
-  const spec=getCostSpec('TRAIN',name,s);if(spec)g.appendChild(shopCard(spec,s.deployment===name));
- }}else{
+ }}else if(s.tab===1){
+  const selected=(w.buildings||[]).find(b=>b.id===s.selectedBuilding&&b.owner===s.myId);
+  const allowed=selected?.type==='BARRACKS'?['SOLDIER','HERO']:
+    selected?.type==='FACTORY'?['TANK']:
+    selected?.type==='AIRFIELD'?['AIRCRAFT']:['SOLDIER','HERO','TANK','AIRCRAFT'];
+  if(selected&&allowed.length<4)g.appendChild(node('div','productionHeading',
+    `${selected.type} • ${selected.remainingTicks>0?'UNDER CONSTRUCTION':'PRODUCTION READY'}`));
+  for(const name of allowed){
+   const spec=getCostSpec('TRAIN',name,s);if(!spec)continue;
+   g.appendChild(shopCard(spec,s.deployment===name));
+   if(spec.affordable){let rally=button(`SET ${name} RALLY TILE`,'DEPLOY_TYPE',name);
+    rally.classList.add('rallyButton');g.appendChild(rally);}
+  }
+}else{
   let spec=s.selectedBuilding>=0?getCostSpec('UPGRADE_BUILD',String(s.selectedBuilding),s):
     s.selectedUnit>=0?getCostSpec('UPGRADE_UNIT',String(s.selectedUnit),s):null;
   if(spec)g.appendChild(shopCard(spec));
   else{const empty=node('div','upgradeEmpty','Select one of your deployed units or constructed buildings on the battlefield to see the exact next-level cost and benefits.');g.appendChild(empty);}
   if(s.host)g.appendChild(button('AI TAKEOVER (DISCONNECTED)','AI_TAKEOVER'));
+ }
+ const selectedUnit=(w.units||[]).find(u=>u.id===s.selectedUnit&&u.owner===s.myId);
+ if(selectedUnit){
+  const controls=node('div','unitCommands');
+  controls.append(node('div','unitCommandsTitle',`COMMAND ${selectedUnit.type} #${selectedUnit.id} • ${selectedUnit.order||'AUTO'}`));
+  controls.append(button('⚔ AUTO ASSAULT','UNIT_ORDER','AUTO'),button('⏸ HOLD POSITION','UNIT_ORDER','HOLD'));
+  controls.append(node('small','','Tap empty terrain = MOVE • Tap an enemy = ATTACK'));
+  g.appendChild(controls);
  }
  for(const b of document.querySelectorAll('[data-tab]'))b.classList.toggle('active',Number(b.dataset.tab)===s.tab);
  $('walletCaption').textContent=`YOUR BALANCE ${me?.gold||0} G • ${me?.iron||0} I • ${me?.oil||0} O • ${me?.energy||0} P`;
@@ -177,7 +196,7 @@ function renderRoster(s){const root=$('unitRoster'),owned=(s.world?.units||[]).f
  root.appendChild(node('strong','','YOUR DEPLOYED UNITS • TAP ONE TO COMMAND'));
  const list=node('div','unitRosterList');root.appendChild(list);
  for(const u of owned){const b=node('button','rosterUnit'+(u.id===s.selectedUnit?' chosen':''),
-   `${u.type} #${u.id} • ${u.hp} HP`);
+   `${u.type} #${u.id} • ${u.hp} HP • ${u.order||"AUTO"}`);
   b.addEventListener('click',()=>act('SELECT_UNIT',String(u.id)));
   list.appendChild(b);
  }
@@ -196,12 +215,12 @@ function renderBattle(s){const w=s.world;if(!w)return;const me=playerByID(w,s.my
  $('pauseCurtain').classList.toggle('hidden',!s.offline||!s.paused);
  $('deploymentGuide').classList.toggle('hidden',!s.placement&&!s.deployment);
  $('deploymentGuide').firstChild.textContent=s.deployment?`DEPLOY ${s.deployment}: TAP RALLY TILE `:'GREEN = AVAILABLE BUILD SLOT • TAP TO PLACE '; 
- $('mapLabel').textContent=`MAP: ${maps[w.map]||'Unknown'}`;
+ $('mapLabel').textContent=`MAP: ${maps[w.map]||'Unknown'} • ${w.W}×${w.H}`;
  $('timer').textContent=`◷ ${formatTime(Math.max(0,w.matchMinutes*60-Math.floor(w.elapsedTicks/2)))}`;
  let title='COMMAND CENTER',detail='Select one of your units or buildings on the map.';
  const u=(w.units||[]).find(u=>u.id===s.selectedUnit&&u.owner===s.myId);
  const b=(w.buildings||[]).find(b=>b.id===s.selectedBuilding&&b.owner===s.myId);
- if(u){title=`${u.type} • LV ${u.level||1} • HP ${u.hp}`;detail=`ATK ${(w.catalog?.units?.[u.type]?.damage||0)+4*((u.level||1)-1)} • Target: ${u.tx}, ${u.ty} • ${u.upgradeTicks>0?"Upgrading "+toSeconds(u.upgradeTicks):"Tap a tile to move"}`;}
+ if(u){title=`${u.type} • LV ${u.level||1} • HP ${u.hp}`;detail=`ATK ${(w.catalog?.units?.[u.type]?.damage||0)+4*((u.level||1)-1)} • ${u.order||"AUTO"} → ${u.tx}, ${u.ty} • ${u.upgradeTicks>0?"Upgrading "+toSeconds(u.upgradeTicks):"Tap a tile to move"}`;}
  if(b){title=`${b.type} LV ${b.level}`;detail=`HP ${b.hp} • ${b.remainingTicks>0?"Constructing "+toSeconds(b.remainingTicks):b.upgradeTicks>0?"Upgrading "+toSeconds(b.upgradeTicks):"Tap UPGRADE to improve"}`;}
  $('selectionTitle').textContent=title;$('selectionDetail').textContent=detail;
  const level=b?.level||1;const hp=u?.hp??b?.hp??me?.baseHP??260;
@@ -237,6 +256,13 @@ function receive(s){state=s;if(s.page!=="BATTLE"&&pendingPurchase)hidePurchase()
   $('zoomMinus').addEventListener('click',()=>render3d.zoomBy(1/1.23));
   $('fitCamera').addEventListener('click',()=>render3d.fit());
   $('rotateCamera').addEventListener('click',()=>render3d.rotate45(1));
+  $('minimap').addEventListener('click',e=>{
+   if(!render3d||!state?.world)return;
+   const box=e.currentTarget.getBoundingClientRect();
+   const x=(e.clientX-box.left)/Math.max(1,box.width)*state.world.W;
+   const y=(e.clientY-box.top)/Math.max(1,box.height)*state.world.H;
+   render3d.focus(x,y);
+  });
  }catch(err){console.error(err);$('renderError').classList.remove('hidden');}
  }
  renderBattle(s);

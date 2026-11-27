@@ -1,0 +1,15 @@
+{
+  "name": "orefront-v44-expanded-rts",
+  "private": true,
+  "version": "4.4.0",
+  "description": "OREFRONT v4.4 expanded deterministic RTS with offline Three.js renderer",
+  "scripts": {
+    "build:web": "mkdir -p app/src/main/assets/www && esbuild web/ui.js --bundle --format=iife --target=es2020 --minify --outfile=app/src/main/assets/www/app3d.bundle.js && cp web/index.html web/style.css app/src/main/assets/www/"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

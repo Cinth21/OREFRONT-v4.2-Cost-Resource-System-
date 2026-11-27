@@ -148,6 +148,8 @@ public final class MainActivity extends Activity implements LanRoom.Listener {
                 case "TRAIN":ok=state.recruit(0,c[1]);break;
                 case "TRAIN_AT":ok=state.recruitAt(0,c[1],Integer.parseInt(c[2]),Integer.parseInt(c[3]));break;
                 case "MOVE":ok=state.move(0,Integer.parseInt(c[1]),Integer.parseInt(c[2]),Integer.parseInt(c[3]));break;
+                case "ORDER":ok=state.unitOrder(0,Integer.parseInt(c[1]),c[2]);break;
+                case "ATTACK":ok=state.attack(0,Integer.parseInt(c[1]),Integer.parseInt(c[2]),Integer.parseInt(c[3]));break;
                 default:break;
             }}catch(Exception ignored){}
             if(!ok){String detail="Order rejected: check placement, facility, caps or ownership";
@@ -248,9 +250,18 @@ public final class MainActivity extends Activity implements LanRoom.Listener {
         for(GameCore.Unit u:state.units)if(u.owner==myId&&u.x==col&&u.y==row){
             selectedUnit=u.id;selectedBuilding=-1;info=u.type+" selected • tap destination";view.invalidate();return;}
         for(GameCore.Building b:state.buildings)if(b.owner==myId&&b.x==col&&b.y==row){
-            selectedBuilding=b.id;selectedUnit=-1;info=b.type+" Lv"+b.level+" • select UPGRADE";view.invalidate();return;}
-        if(selectedUnit>=0){command("MOVE|"+selectedUnit+"|"+col+"|"+row);info="Movement order sent";}
-        else info="Select a unit, or tap BUILD then a nearby tile";
+            selectedBuilding=b.id;selectedUnit=-1;
+            if(Arrays.asList("BARRACKS","FACTORY","AIRFIELD").contains(b.type))tab=1;
+            info=b.type+" Lv"+b.level+" • "+(b.remainingTicks>0?"construction in progress":"Unit production unlocked");
+            view.invalidate();return;}
+        if(selectedUnit>=0){
+            boolean enemyHere=false;
+            for(GameCore.Player p:state.players.values())if(p.id!=myId&&p.team!=state.player(myId).team&&p.baseHP>0&&p.baseX==col&&p.baseY==row)enemyHere=true;
+            for(GameCore.Unit u:state.units)if(u.owner!=myId&&state.player(u.owner)!=null&&state.player(u.owner).team!=state.player(myId).team&&u.x==col&&u.y==row)enemyHere=true;
+            for(GameCore.Building b:state.buildings)if(b.owner!=myId&&state.player(b.owner)!=null&&state.player(b.owner).team!=state.player(myId).team&&b.x==col&&b.y==row)enemyHere=true;
+            if(enemyHere){command("ATTACK|"+selectedUnit+"|"+col+"|"+row);info="Attack target set";}
+            else {command("MOVE|"+selectedUnit+"|"+col+"|"+row);info="Manual movement ordered";}
+        }else info="Select a unit or building to command";
         view.invalidate();
     }
     private void publish(){if(view==null||!view.loaded)return;
@@ -290,6 +301,9 @@ public final class MainActivity extends Activity implements LanRoom.Listener {
                 .setMessage("All progress in the current AI match will be lost.")
                 .setNegativeButton("CANCEL",null)
                 .setPositiveButton("RESTART",(d,w)->restartOffline()).show();break;
+            case "UNIT_ORDER":if(state!=null&&selectedUnit>=0&&Arrays.asList("AUTO","HOLD").contains(arg)){
+                if(command("ORDER|"+selectedUnit+"|"+arg))info="Unit mode: "+arg;
+            }break;
             case "SELECT_UNIT":if(state!=null&&state.phase.equals("PLAY"))try{
                 int id=Integer.parseInt(arg);
                 for(GameCore.Unit u:state.units)if(u.owner==myId&&u.id==id){
